@@ -15,6 +15,11 @@ A SessionStart hook makes Claude proactively ask whether to enable the audit
 before a brainstorm→implementation flow. You can also invoke it on demand:
 `/adversarial-audit:adversarial-audit`.
 
+## Requirements
+
+- `jq` on PATH (the SessionStart hook emits its JSON via `jq`). Install with
+  `brew install jq` / `apt install jq`. Without it the hook fails to load.
+
 ## Install (any machine)
 
 ```bash

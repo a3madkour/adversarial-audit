@@ -16,6 +16,8 @@ if (!args || !args.targetPath) {
 const TARGET_PATH = args.targetPath
 const TARGET_KIND = args.target || 'spec'
 const MAX_ROUNDS  = args.maxRounds || 3
+// NOTE: the spec also envisioned a `budget`-based stop (halt when remaining token
+// budget is low). Intentionally deferred — `maxRounds` is the hard cost guard for now.
 
 const FINDINGS_SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -68,6 +70,7 @@ const priorRejections = []   // {finding, rationale} accumulated across rounds
 let converged = false
 let lastRound = 0
 let remainingNonBlocking = []
+let remainingBlocking = []   // unresolved blocking findings from the final round (non-empty when NOT converged)
 
 for (let round = 1; round <= MAX_ROUNDS; round++) {
   lastRound = round
@@ -85,19 +88,33 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
     )
   ))
 
-  const all = dedup(results.filter(Boolean).flatMap((r) => r.findings))
+  // Drop failed lens agents; a round missing any lens is "partial" — we must not
+  // declare convergence on incomplete coverage (a missing lens could hold the
+  // blocking finding). `r.findings || []` guards a result that slipped the schema.
+  const okResults = results.filter(Boolean)
+  const partial = okResults.length < LENSES.length
+  const all = dedup(okResults.flatMap((r) => r.findings || []))
   const blocking = all.filter((f) => f.severity === 'blocking')
   remainingNonBlocking = all.filter((f) => f.severity === 'nonblocking')
-  const entry = { round, blocking: blocking.length, nonblocking: remainingNonBlocking.length, findings: all }
+  remainingBlocking = blocking
+  const entry = { round, partial, blocking: blocking.length, nonblocking: remainingNonBlocking.length, findings: all }
   auditLog.push(entry)
-  log(`round ${round}: ${blocking.length} blocking, ${remainingNonBlocking.length} nonblocking`)
+  log(`round ${round}: ${blocking.length} blocking, ${remainingNonBlocking.length} nonblocking${partial ? ` (PARTIAL — ${LENSES.length - okResults.length} lens agent(s) failed)` : ''}`)
 
-  if (blocking.length === 0) { converged = true; break }
+  if (blocking.length === 0 && !partial) { converged = true; break }
+  if (blocking.length === 0 && partial) {
+    log(`round ${round}: 0 blocking but round was partial — re-auditing, NOT converging`)
+    continue   // nothing to reconcile; re-run a full audit next round
+  }
 
+  const rejectionMemo = priorRejections.length
+    ? `You previously rejected these findings with rationale — stay consistent and do NOT apply fixes for them again unless there is genuinely new evidence:\n${JSON.stringify(priorRejections, null, 2)}\n\n`
+    : ''
   const recon = await agent(
     `You are reconciling an adversarial audit of the ${TARGET_KIND} at \`${TARGET_PATH}\`. Read the file. ` +
     `Resolve each BLOCKING finding below by REWRITING ${TARGET_PATH} in place (use your file tools). ` +
     `If a finding is invalid, do NOT change the file for it — record it as rejected with a clear rationale. ` +
+    `${rejectionMemo}` +
     `BLOCKING findings:\n${JSON.stringify(blocking, null, 2)}`,
     { label: `reconcile#${round}`, phase: 'Audit-Converge', schema: RECON_SCHEMA }
   )
@@ -111,5 +128,6 @@ return {
   rounds: lastRound,
   targetPath: TARGET_PATH,
   auditLog,
+  remainingBlocking,      // non-empty when converged === false — surface these LOUDLY
   remainingNonBlocking,
 }

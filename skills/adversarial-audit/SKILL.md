@@ -67,7 +67,12 @@ not re-raise them, which is what lets the loop actually converge.
 
 After the Workflow returns, present:
 - whether it **converged** and in how many **rounds**,
-- a round-by-round summary (blocking/nonblocking counts, applied/rejected),
+- if `converged === false`: surface `remainingBlocking` **loudly** — these are
+  unresolved must-fix findings the loop hit the cap on; do NOT proceed as if the
+  target is clean,
+- a round-by-round summary (blocking/nonblocking counts, applied/rejected; a
+  round flagged `partial` means a lens agent failed and the round didn't count
+  toward convergence),
 - the remaining **non-blocking** findings (never dropped silently),
 - the path to the revised file (review the git diff).
 

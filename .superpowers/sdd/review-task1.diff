@@ -1,0 +1,148 @@
+# Review package: Task 1 (root..f6f266f)
+
+## Commits
+f6f266f feat: scaffold adversarial-audit plugin (manifests + marketplace + docs)
+
+## Files changed
+ .claude-plugin/marketplace.json | 12 ++++++++++++
+ .claude-plugin/plugin.json      | 12 ++++++++++++
+ .gitignore                      |  2 ++
+ LICENSE                         | 21 +++++++++++++++++++++
+ README.md                       | 36 ++++++++++++++++++++++++++++++++++++
+ tests/test_manifests.sh         | 14 ++++++++++++++
+ 6 files changed, 97 insertions(+)
+
+## Diff
+diff --git a/.claude-plugin/marketplace.json b/.claude-plugin/marketplace.json
+new file mode 100644
+index 0000000..e6a7c01
+--- /dev/null
++++ b/.claude-plugin/marketplace.json
+@@ -0,0 +1,12 @@
++{
++  "name": "adversarial-audit",
++  "owner": { "name": "Abdelrahman Madkour" },
++  "description": "Adversarial-audit plugin (self-hosted marketplace).",
++  "plugins": [
++    {
++      "name": "adversarial-audit",
++      "source": "./",
++      "description": "Multi-lens adversarial audit for the brainstorm->TDD flow."
++    }
++  ]
++}
+diff --git a/.claude-plugin/plugin.json b/.claude-plugin/plugin.json
+new file mode 100644
+index 0000000..15d047d
+--- /dev/null
++++ b/.claude-plugin/plugin.json
+@@ -0,0 +1,12 @@
++{
++  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
++  "name": "adversarial-audit",
++  "displayName": "Adversarial Audit",
++  "version": "0.1.0",
++  "description": "Multi-lens adversarial audit woven into the brainstorm->TDD flow at the post-spec and post-implementation gates, with a togglable convergence loop.",
++  "author": { "name": "Abdelrahman Madkour" },
++  "license": "MIT",
++  "keywords": ["audit", "brainstorming", "tdd", "superpowers", "review"],
++  "skills": "./skills/",
++  "hooks": "./hooks/hooks.json"
++}
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..9fa88ac
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,2 @@
++.DS_Store
++*.log
+diff --git a/LICENSE b/LICENSE
+new file mode 100644
+index 0000000..ba1ca8e
+--- /dev/null
++++ b/LICENSE
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2026 Abdelrahman Madkour
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..09626d2
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,36 @@
++# adversarial-audit
++
++A Claude Code plugin that adds a multi-lens **adversarial audit** to the
++`superpowers` brainstorm → TDD flow, at two gates:
++
++- **after the spec** (before the brainstorming user-review gate), and
++- **after the implementation** (after TDD reaches GREEN).
++
++Two modes: `single-pass` (one audit round, you decide) and `convergence`
++(loop: audit → reconcile → revise until zero blocking findings or a round cap).
++Four adversarial lenses: ambiguity, correctness/feasibility, scope/YAGNI,
++edge-cases/failure-modes.
++
++A SessionStart hook makes Claude proactively ask whether to enable the audit
++before a brainstorm→implementation flow. You can also invoke it on demand:
++`/adversarial-audit:adversarial-audit`.
++
++## Install (any machine)
++
++```bash
++claude plugin marketplace add a3madkour/adversarial-audit
++claude plugin install adversarial-audit@adversarial-audit --scope user
++```
++
++Or interactively: `/plugin marketplace add a3madkour/adversarial-audit`
++then `/plugin install adversarial-audit@adversarial-audit`.
++
++This adds `"adversarial-audit@adversarial-audit": true` to your
++`~/.claude/settings.json` `enabledPlugins`.
++
++## Local development install
++
++```bash
++claude plugin marketplace add ~/Workspace/adversarial-audit
++claude plugin install adversarial-audit@adversarial-audit --scope user
++```
+diff --git a/tests/test_manifests.sh b/tests/test_manifests.sh
+new file mode 100755
+index 0000000..2053540
+--- /dev/null
++++ b/tests/test_manifests.sh
+@@ -0,0 +1,14 @@
++#!/usr/bin/env bash
++set -euo pipefail
++ROOT="$(cd "$(dirname "$0")/.." && pwd)"
++
++# plugin.json must be valid JSON with the right name and a hooks pointer
++jq -e '.name == "adversarial-audit"' "$ROOT/.claude-plugin/plugin.json" >/dev/null
++jq -e '.version and .description and .author.name' "$ROOT/.claude-plugin/plugin.json" >/dev/null
++
++# marketplace.json must list this plugin with a local source
++jq -e '.name == "adversarial-audit"' "$ROOT/.claude-plugin/marketplace.json" >/dev/null
++jq -e '.plugins[] | select(.name=="adversarial-audit") | .source == "./"' \
++  "$ROOT/.claude-plugin/marketplace.json" >/dev/null
++
++echo "PASS: manifests valid"

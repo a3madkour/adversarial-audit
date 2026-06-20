@@ -10,9 +10,12 @@ const LENSES = (args && args.lenses) || [
   { key: 'scope',       prompt: 'scope / YAGNI: over-engineering, unjustified features, scope creep relative to the stated goal' },
   { key: 'edgecases',   prompt: 'missing edge cases & failure modes: unhandled errors, boundary conditions, ordering/concurrency, resource limits' },
 ]
+if (!args || !args.targetPath) {
+  throw new Error('adversarial-audit convergence-workflow: args.targetPath is required (the file to audit)')
+}
 const TARGET_PATH = args.targetPath
-const TARGET_KIND = (args && args.target) || 'spec'
-const MAX_ROUNDS  = (args && args.maxRounds) || 3
+const TARGET_KIND = args.target || 'spec'
+const MAX_ROUNDS  = args.maxRounds || 3
 
 const FINDINGS_SCHEMA = {
   type: 'object', additionalProperties: false,

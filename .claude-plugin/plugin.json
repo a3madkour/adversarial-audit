@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "adversarial-audit",
+  "displayName": "Adversarial Audit",
+  "version": "0.1.0",
+  "description": "Multi-lens adversarial audit woven into the brainstorm->TDD flow at the post-spec and post-implementation gates, with a togglable convergence loop.",
+  "author": { "name": "Abdelrahman Madkour" },
+  "license": "MIT",
+  "keywords": ["audit", "brainstorming", "tdd", "superpowers", "review"],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json"
+}

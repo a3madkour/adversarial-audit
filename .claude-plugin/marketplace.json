@@ -1,0 +1,12 @@
+{
+  "name": "adversarial-audit",
+  "owner": { "name": "Abdelrahman Madkour" },
+  "description": "Adversarial-audit plugin (self-hosted marketplace).",
+  "plugins": [
+    {
+      "name": "adversarial-audit",
+      "source": "./",
+      "description": "Multi-lens adversarial audit for the brainstorm->TDD flow."
+    }
+  ]
+}

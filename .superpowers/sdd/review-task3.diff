@@ -1,0 +1,128 @@
+# Review package: Task 3 (694ea11..24ff92b)
+
+## Commits
+24ff92b feat: convergence Workflow (multi-lens audit -> reconcile loop)
+
+## Files changed
+ skills/adversarial-audit/convergence-workflow.js | 112 +++++++++++++++++++++++
+ 1 file changed, 112 insertions(+)
+
+## Diff
+diff --git a/skills/adversarial-audit/convergence-workflow.js b/skills/adversarial-audit/convergence-workflow.js
+new file mode 100644
+index 0000000..54e18b5
+--- /dev/null
++++ b/skills/adversarial-audit/convergence-workflow.js
+@@ -0,0 +1,112 @@
++export const meta = {
++  name: 'adversarial-audit-converge',
++  description: 'Loop: multi-lens adversarial audit -> reconcile -> revise the target file until zero blocking findings or a round cap.',
++  phases: [{ title: 'Audit-Converge', detail: 'parallel lens auditors + reconciler per round' }],
++}
++
++const LENSES = (args && args.lenses) || [
++  { key: 'ambiguity',   prompt: 'ambiguity / underspecification: requirements interpretable two ways, undefined terms, missing acceptance criteria' },
++  { key: 'correctness', prompt: 'correctness / feasibility: does the approach actually work; hidden assumptions; infeasible or contradictory steps' },
++  { key: 'scope',       prompt: 'scope / YAGNI: over-engineering, unjustified features, scope creep relative to the stated goal' },
++  { key: 'edgecases',   prompt: 'missing edge cases & failure modes: unhandled errors, boundary conditions, ordering/concurrency, resource limits' },
++]
++const TARGET_PATH = args.targetPath
++const TARGET_KIND = (args && args.target) || 'spec'
++const MAX_ROUNDS  = (args && args.maxRounds) || 3
++
++const FINDINGS_SCHEMA = {
++  type: 'object', additionalProperties: false,
++  properties: {
++    findings: {
++      type: 'array',
++      items: {
++        type: 'object', additionalProperties: false,
++        properties: {
++          lens:          { type: 'string' },
++          severity:      { enum: ['blocking', 'nonblocking'] },
++          location:      { type: 'string' },
++          problem:       { type: 'string' },
++          suggested_fix: { type: 'string' },
++        },
++        required: ['lens', 'severity', 'location', 'problem', 'suggested_fix'],
++      },
++    },
++  },
++  required: ['findings'],
++}
++
++const RECON_SCHEMA = {
++  type: 'object', additionalProperties: false,
++  properties: {
++    applied:  { type: 'array', items: { type: 'string' } },
++    rejected: {
++      type: 'array',
++      items: {
++        type: 'object', additionalProperties: false,
++        properties: { finding: { type: 'string' }, rationale: { type: 'string' } },
++        required: ['finding', 'rationale'],
++      },
++    },
++  },
++  required: ['applied', 'rejected'],
++}
++
++function keyOf(f) {
++  return (f.location + '|' + f.problem).toLowerCase().replace(/\s+/g, ' ').trim()
++}
++function dedup(list) {
++  const m = new Map()
++  for (const f of list) { const k = keyOf(f); if (!m.has(k)) m.set(k, f) }
++  return [...m.values()]
++}
++
++const auditLog = []
++const priorRejections = []   // {finding, rationale} accumulated across rounds
++let converged = false
++let lastRound = 0
++let remainingNonBlocking = []
++
++for (let round = 1; round <= MAX_ROUNDS; round++) {
++  lastRound = round
++  const rejectionNote = priorRejections.length
++    ? `\n\nThese concerns were raised in earlier rounds and CONSCIOUSLY REJECTED with rationale. Do NOT re-raise them as blocking unless you have genuinely new evidence:\n${JSON.stringify(priorRejections, null, 2)}`
++    : ''
++
++  const results = await parallel(LENSES.map((lens) => () =>
++    agent(
++      `Adversarially audit the ${TARGET_KIND} at \`${TARGET_PATH}\`. Read the file first. ` +
++      `Apply ONLY this lens — ${lens.prompt}. Try to REFUTE the ${TARGET_KIND}: find real holes, not nitpicks. ` +
++      `Mark a finding 'blocking' ONLY if it must be fixed before proceeding; otherwise 'nonblocking'. ` +
++      `Set \`lens\` to "${lens.key}".${rejectionNote}`,
++      { label: `audit:${lens.key}#${round}`, phase: 'Audit-Converge', schema: FINDINGS_SCHEMA }
++    )
++  ))
++
++  const all = dedup(results.filter(Boolean).flatMap((r) => r.findings))
++  const blocking = all.filter((f) => f.severity === 'blocking')
++  remainingNonBlocking = all.filter((f) => f.severity === 'nonblocking')
++  const entry = { round, blocking: blocking.length, nonblocking: remainingNonBlocking.length, findings: all }
++  auditLog.push(entry)
++  log(`round ${round}: ${blocking.length} blocking, ${remainingNonBlocking.length} nonblocking`)
++
++  if (blocking.length === 0) { converged = true; break }
++
++  const recon = await agent(
++    `You are reconciling an adversarial audit of the ${TARGET_KIND} at \`${TARGET_PATH}\`. Read the file. ` +
++    `Resolve each BLOCKING finding below by REWRITING ${TARGET_PATH} in place (use your file tools). ` +
++    `If a finding is invalid, do NOT change the file for it — record it as rejected with a clear rationale. ` +
++    `BLOCKING findings:\n${JSON.stringify(blocking, null, 2)}`,
++    { label: `reconcile#${round}`, phase: 'Audit-Converge', schema: RECON_SCHEMA }
++  )
++  entry.reconcile = recon
++  priorRejections.push(...recon.rejected)
++  log(`round ${round}: applied ${recon.applied.length}, rejected ${recon.rejected.length}`)
++}
++
++return {
++  converged,
++  rounds: lastRound,
++  targetPath: TARGET_PATH,
++  auditLog,
++  remainingNonBlocking,
++}

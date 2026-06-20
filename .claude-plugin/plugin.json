@@ -7,6 +7,5 @@
   "author": { "name": "Abdelrahman Madkour" },
   "license": "MIT",
   "keywords": ["audit", "brainstorming", "tdd", "superpowers", "review"],
-  "skills": "./skills/",
-  "hooks": "./hooks/hooks.json"
+  "skills": "./skills/"
 }

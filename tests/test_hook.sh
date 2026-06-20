@@ -10,7 +10,7 @@ echo "$OUT" | jq -e '.additionalContext | type == "string" and length > 0' >/dev
 
 # the instruction must mention the two gates and the three modes
 CTX="$(echo "$OUT" | jq -r '.additionalContext')"
-for needle in "adversarial-audit" "before" "brainstorm" "single-pass" "convergence" "post-spec" "implementation"; do
+for needle in "adversarial-audit" "before" "brainstorm" "off" "single-pass" "convergence" "post-spec" "implementation"; do
   echo "$CTX" | grep -qi "$needle" || { echo "MISSING in additionalContext: $needle"; exit 1; }
 done
 echo "PASS: hook emits valid trigger context"
